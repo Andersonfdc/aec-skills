@@ -6,6 +6,7 @@ import { readInstalled } from '../state.js'
 import { resolveHarnesses } from '../harness.js'
 import { maybeFetch } from './status.js'
 import { CLI_INVOCATION } from '../constants.js'
+import { expandRequires, isInternal } from '../deps.js'
 
 /**
  * Aplica as atualizações: pull, rebuild dos derivados e religa o que estava instalado.
@@ -61,9 +62,45 @@ export async function runUpdate(homeDir, args, deps) {
     reportUpdate(name, result, deps.log)
   }
 
+  await installNewDependencies(homeDir, artifacts, names, harnesses, sha, deps.log)
+
   if (harnesses.includes('gemini')) await syncGeminiContext(homeDir, artifacts)
   deps.log(`\nstore em ${sha}`)
   return 0
+}
+
+/**
+ * Instala o que os produtos instalados passaram a exigir desde o último `add`.
+ *
+ * `update` só religava nomes já presentes no installed.json: um subagente novo no
+ * `requires:` de uma skill nunca chegava a quem já a tinha — a F3.8 da white-box-qa
+ * ficou sem o seu agent em campo. Nada é removido aqui; órfão continua sendo
+ * trabalho do `remove`.
+ * @param {string} homeDir
+ * @param {import('../library.js').Artifact[]} artifacts
+ * @param {string[]} installedNames
+ * @param {string[]} harnesses
+ * @param {string} sha
+ * @param {(line: string) => void} log
+ */
+async function installNewDependencies(homeDir, artifacts, installedNames, harnesses, sha, log) {
+  const products = installedNames.filter((name) => {
+    const artifact = artifacts.find((a) => a.name === name)
+    return artifact !== undefined && !isInternal(artifact)
+  })
+  const { names, missing } = expandRequires(artifacts, products)
+  for (const name of missing) log(`· ${name} exigido mas ausente da biblioteca`)
+  const already = new Set(installedNames)
+  for (const name of names.filter((n) => !already.has(n))) {
+    const artifact = artifacts.find((a) => a.name === name)
+    if (artifact.errors.length > 0) {
+      log(`· ${name}: frontmatter inválido — não instalado`)
+      continue
+    }
+    const result = await installArtifact(homeDir, artifact, harnesses, sha)
+    if (result.installed.length > 0) log(`✓ ${name} instalado (nova dependência)`)
+    for (const skip of result.skipped) log(`· ${name} → ${skip.harness}: ${skip.reason}`)
+  }
 }
 
 /**
