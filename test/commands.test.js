@@ -183,6 +183,60 @@ test('runUpdate não diz "atualizado" para artefato pulado em todos os harnesses
   assert.match(output.join('\n'), /code-review → claude: já existe/)
 })
 
+test('runUpdate instala a dependência nova exigida por um produto já instalado', async (t) => {
+  const home = await tmpHome(t)
+  await seed(home)
+  const git = new FakeGitStore()
+  await runAdd(home, { _: ['code-review'] }, { log: () => {}, gitStore: git })
+
+  // A biblioteca evolui: a skill passa a exigir um subagente interno que não existia
+  // no add. Antes, `update` só religava o que já estava no installed.json.
+  const { repo } = storePaths(home)
+  await writeFile(
+    path.join(repo, 'skills', 'code-review', 'SKILL.md'),
+    '---\nname: code-review\ndescription: Revisa código.\nrequires: [helper-agent]\n---\n# R\n',
+  )
+  await mkdir(path.join(repo, 'agents'), { recursive: true })
+  await writeFile(
+    path.join(repo, 'agents', 'helper-agent.md'),
+    '---\nname: helper-agent\ndescription: Ajuda na revisão.\ninternal: true\n---\n# H\n',
+  )
+  const output = []
+
+  const code = await runUpdate(home, {}, { log: (l) => output.push(l), gitStore: git })
+
+  assert.equal(code, 0)
+  await access(path.join(home, '.claude', 'agents', 'helper-agent.md'))
+  const installed = await readInstalled(home)
+  assert.ok(installed.some((e) => e.name === 'helper-agent'))
+  assert.ok(output.some((l) => l.includes('helper-agent instalado (nova dependência)')), output.join('\n'))
+
+  await runUpdate(home, {}, { log: () => {}, gitStore: git })
+  const again = await readInstalled(home)
+  assert.equal(
+    again.filter((e) => e.name === 'helper-agent').length,
+    installed.filter((e) => e.name === 'helper-agent').length,
+  )
+})
+
+test('runUpdate avisa quando um produto exige algo ausente da biblioteca', async (t) => {
+  const home = await tmpHome(t)
+  await seed(home)
+  const git = new FakeGitStore()
+  await runAdd(home, { _: ['code-review'] }, { log: () => {}, gitStore: git })
+  const { repo } = storePaths(home)
+  await writeFile(
+    path.join(repo, 'skills', 'code-review', 'SKILL.md'),
+    '---\nname: code-review\ndescription: Revisa código.\nrequires: [fantasma]\n---\n# R\n',
+  )
+  const output = []
+
+  const code = await runUpdate(home, {}, { log: (l) => output.push(l), gitStore: git })
+
+  assert.equal(code, 0)
+  assert.ok(output.some((l) => l.includes('fantasma exigido mas ausente da biblioteca')), output.join('\n'))
+})
+
 test('runUninstall remove os links e o store', async (t) => {
   const home = await tmpHome(t)
   await seed(home)
