@@ -47,7 +47,7 @@ const COMMANDS = {
 /**
  * Ponto de entrada do CLI.
  * @param {string[]} argv argumentos, sem `node` e sem o caminho do script
- * @param {{ log?: (line: string) => void, homeDir?: string }} [io]
+ * @param {{ log?: (line: string) => void, homeDir?: string, clone?: (url: string) => Promise<void> }} [io]
  * @returns {Promise<number>} exit code
  */
 export async function runCli(argv, io = {}) {
@@ -85,7 +85,9 @@ export async function runCli(argv, io = {}) {
   // Num pipe não há como confirmar: a migração do monorepo só explica; a da
   // biblioteca privada (token já expirado) roda sozinha — ver migrate.js.
   if (isLegacyRemote((await readConfig(homeDir)).remoteUrl)) {
-    await migrateLegacyStore(homeDir, { log, confirm: interactive ? confirm : undefined })
+    // Sem token: a biblioteca padrão é pública. Injetável para o teste não ir à rede.
+    const clone = io.clone ?? ((url) => new GitStore(storePaths(homeDir).repo, null, url).clone(url))
+    await migrateLegacyStore(homeDir, { log, confirm: interactive ? confirm : undefined, clone })
   }
 
   // A GitStore precisa da URL confiável lida do NOSSO config.json, nunca de
