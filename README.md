@@ -1,21 +1,20 @@
 # aec-skills
 
-`aec-skills` distribui uma biblioteca privada de skills, agents, commands e hooks para
+`aec-skills` distribui uma biblioteca de skills, agents, commands e hooks para
 múltiplos harnesses de IA a partir de um repositório git. Um `login` clona a biblioteca
 e um `add` liga (symlink) cada artefato no formato esperado por cada harness instalado
 na máquina.
 
 ## Instalação e uso
 
-Este repositório é **público** e contém apenas o CLI. A biblioteca — as skills, agents,
-commands e hooks — vive num repositório **privado** separado, que o CLI clona depois de
-autenticar.
+Este repositório contém apenas o CLI. A biblioteca — as skills, agents, commands e
+hooks — vive em outro repositório, também público, que o CLI clona. Não precisa de token.
 
 ```bash
 npx github:Andersonfdc/aec-skills
 ```
 
-Sem argumento nenhum, abre o instalador interativo: autentica se ainda não houver store,
+Sem argumento nenhum, abre o instalador interativo: clona a biblioteca se ainda não houver store,
 lista a biblioteca num menu (`<espaço>` marca, `<a>` marca tudo, `<enter>` instala, `<q>`
 sai) e instala o que você escolheu nos harnesses detectados.
 
@@ -27,51 +26,29 @@ npx github:Andersonfdc/aec-skills login
 npx github:Andersonfdc/aec-skills add hello-aec
 ```
 
-### Por que o CLI é público e a biblioteca não
-
-`npx github:...` faz um `git clone` deste repositório para poder rodar. Se ele fosse
-privado, quem não tem acesso não baixaria nem o CLI — morreria no `Authentication
-failed` antes de chegar à tela onde colaria o token. Alguma coisa precisa ser pública, e
-o CLI é a parte que não guarda segredo nenhum.
-
 ### Autenticação
 
-O acesso é resolvido nesta ordem, e quem tem qualquer uma das três primeiras fontes
-nunca vê um prompt:
+Nenhuma, para a biblioteca padrão: ela é pública e o `login` clona sem credencial.
 
-1. o token já salvo em `~/.aec-skills/config.json` (de um login anterior)
-2. o `gh` CLI, se estiver autenticado — é o caminho do mantenedor
-3. a variável de ambiente `GITHUB_TOKEN`
+Token só entra em cena com `login <url>` apontando para uma biblioteca **privada** de
+terceiros. Se o clone anônimo for recusado por falta de credencial, o CLI resolve o token
+nesta ordem: o já salvo em `~/.aec-skills/config.json`, o `gh` CLI autenticado, a variável
+`GITHUB_TOKEN` e, por fim, um prompt (sem eco no terminal; lido do stdin num pipe ou na CI).
+O token nunca é gravado em `.git/config`, nunca vai na linha de comando e nunca é impresso
+em log, erro ou stack trace. O `config.json` é gravado com permissão `0600`.
 
-Sem nenhuma delas, o CLI pede o **token de acesso à biblioteca**: o token que o mantenedor
-distribui, e não um token da conta de quem instala. Num terminal a digitação não aparece
-na tela; num pipe ou na CI, o token é lido do stdin.
+### Quem instalou quando a biblioteca era privada
 
-O token da conta do usuário não serviria. As contas são empresariais (Enterprise Managed
-Users) e o GitHub não permite adicioná-las como colaboradoras de um repositório privado
-fora da empresa delas — um token pessoal delas daria 404 no clone.
-
-O token nunca é gravado em `.git/config`, nunca vai na linha de comando e nunca é
-impresso em log, erro ou stack trace. O `config.json` é gravado com permissão `0600`.
-
-### O token distribuído
-
-Gere um **fine-grained PAT**, nunca um clássico: um PAT clássico com escopo `repo` dá
-leitura e escrita em *todos* os seus repositórios, e você estaria entregando isso a cada
-usuário.
-
-- **Repository access:** apenas `aec-skills-library`
-- **Permissions:** `Contents: Read-only`
-- **Expiration:** o menor prazo que você tolere rodar
-
-É um segredo compartilhado: se vazar, o conteúdo da biblioteca vaza — só leitura, só esse
-repositório. Não há rastro de quem usou. A rotação é manual: gere um token novo e
-redistribua.
+A biblioteca morava em `Andersonfdc/aec-skills-library`, privada, com um token
+distribuído (já expirado). O CLI reconhece essa URL no `config.json`, apaga o clone antigo,
+aponta para a biblioteca pública e descarta o token, sem perguntar. Depois é só rodar
+`login` e `update`.
 
 ## A biblioteca
 
-Vive em `Andersonfdc/aec-skills-library` (privado). Publicar uma skill nova é um commit
-lá — não há índice, CI nem `npm publish`.
+Vive em [`aec-skills-qa/aec-skills-library`](https://github.com/aec-skills-qa/aec-skills-library)
+(público). Ele é gerado por `scripts/publish.py` a partir do repositório de trabalho do
+mantenedor, que é privado; não há índice, CI nem `npm publish`.
 
 ```
 skills/<nome>/SKILL.md      frontmatter: name (= nome da pasta), description
