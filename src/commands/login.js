@@ -1,4 +1,4 @@
-import { GitStore } from '../git-store.js'
+import { GitStore, isAuthFailure } from '../git-store.js'
 import { resolveToken } from '../auth.js'
 import { readConfig, writeConfig } from '../state.js'
 import { storePaths } from '../paths.js'
@@ -28,20 +28,30 @@ export async function runLogin(homeDir, args, deps) {
   const config = await readConfig(homeDir)
   const remoteUrl = args._?.[0] ?? config.remoteUrl ?? DEFAULT_REMOTE_URL
 
-  // O token já gravado é a primeira fonte: sem isso, quem autenticou colando um
-  // PAT (sem gh, sem GITHUB_TOKEN) seria reperguntado a cada login.
-  const token = await resolveToken(deps.env, { ...deps, savedToken: config.token })
   const { repo } = storePaths(homeDir)
   const StoreCtor = deps.GitStoreClass ?? GitStore
-  const gitStore = new StoreCtor(repo, token, remoteUrl)
+  // A biblioteca padrão é pública: clona sem token. Só um clone recusado por falta
+  // de credencial (biblioteca privada de terceiros) leva ao token; o já gravado
+  // vem primeiro, para quem colou um PAT não ser reperguntado a cada login.
+  let token = config.token ?? null
+  let gitStore = new StoreCtor(repo, token, remoteUrl)
 
   if (await gitStore.isClone()) {
     deps.log(`biblioteca já clonada — rode \`${CLI_INVOCATION} update\` para atualizar`)
     return 0
   }
 
-  await gitStore.clone(remoteUrl)
-  await writeConfig(homeDir, { ...config, remoteUrl, token })
+  try {
+    await gitStore.clone(remoteUrl)
+  } catch (error) {
+    // A biblioteca padrão é pública: recusa ali é proxy ou rede, nunca falta de token.
+    if (token || remoteUrl === DEFAULT_REMOTE_URL || !isAuthFailure(error)) throw error
+    token = await resolveToken(deps.env, deps)
+    gitStore = new StoreCtor(repo, token, remoteUrl)
+    await gitStore.clone(remoteUrl)
+  }
+  const { token: _previous, ...rest } = config
+  await writeConfig(homeDir, token ? { ...rest, remoteUrl, token } : { ...rest, remoteUrl })
 
   deps.log(`✓ biblioteca clonada em ${repo}`)
   deps.log(`rode \`${CLI_INVOCATION} list\` para ver o que há disponível`)

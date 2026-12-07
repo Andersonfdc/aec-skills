@@ -7,14 +7,18 @@
 export const CLI_INVOCATION = 'npx github:Andersonfdc/aec-skills'
 
 /**
- * A biblioteca vive em OUTRO repositório, privado — este, o do CLI, é público.
- *
- * Tem que ser assim: `npx github:...` clona este repositório para poder rodar.
- * Se ele fosse privado, quem não tem acesso não baixaria nem o CLI, e morreria
- * antes de chegar à tela onde colaria o token. Alguma coisa precisa ser pública,
- * e o CLI é a parte que não guarda segredo nenhum.
+ * A biblioteca vive em OUTRO repositório, público, numa organização própria. Ele é
+ * a vitrine gerada por `scripts/publish.py` a partir do repositório de trabalho,
+ * que continua privado: quem instala não precisa de token nenhum.
  */
-export const DEFAULT_REMOTE_URL = 'https://github.com/Andersonfdc/aec-skills-library.git'
+export const DEFAULT_REMOTE_URL = 'https://github.com/aec-skills-qa/aec-skills-library.git'
+
+/**
+ * Onde a biblioteca morava enquanto era privada e exigia o token distribuído.
+ * O histórico do público não tem relação com o deste, então quem está aqui precisa
+ * de um clone novo — ver `migrate.js`.
+ */
+export const PRIVATE_LIBRARY_URL = 'https://github.com/Andersonfdc/aec-skills-library.git'
 
 /**
  * Endereços em que a biblioteca já morou. Um `config.json` que aponte para um
@@ -24,4 +28,5 @@ export const DEFAULT_REMOTE_URL = 'https://github.com/Andersonfdc/aec-skills-lib
  */
 export const LEGACY_REMOTE_URLS = [
   'https://github.com/Andersonfdc/aec-skills.git',
+  PRIVATE_LIBRARY_URL,
 ]

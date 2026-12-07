@@ -82,7 +82,8 @@ export async function runCli(argv, io = {}) {
   // Repara, antes de qualquer comando, uma máquina cujo config.json ainda aponta
   // para o repositório de quando o CLI e a biblioteca eram um só. Sem isto ela
   // fica presa mostrando as skills velhas, e um `update` a deixaria vazia.
-  // Num pipe não há como confirmar: a migração só explica e não apaga nada.
+  // Num pipe não há como confirmar: a migração do monorepo só explica; a da
+  // biblioteca privada (token já expirado) roda sozinha — ver migrate.js.
   if (isLegacyRemote((await readConfig(homeDir)).remoteUrl)) {
     await migrateLegacyStore(homeDir, { log, confirm: interactive ? confirm : undefined })
   }
