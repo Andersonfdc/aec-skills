@@ -41,8 +41,9 @@ em log, erro ou stack trace. O `config.json` é gravado com permissão `0600`.
 
 A biblioteca morava em `Andersonfdc/aec-skills-library`, privada, com um token
 distribuído (já expirado). O CLI reconhece essa URL no `config.json`, apaga o clone antigo,
-aponta para a biblioteca pública e descarta o token, sem perguntar. Depois é só rodar
-`login` e `update`.
+aponta para a biblioteca pública, descarta o token e clona a biblioteca nova, sem
+perguntar. Um `update` faz tudo isso e já religa as skills; sem rede na hora, o aviso
+manda rodar `login`.
 
 ## A biblioteca
 

@@ -66,21 +66,30 @@ export async function migrateLegacyStore(homeDir, deps) {
 /**
  * A biblioteca privada virou pública: mesmo conteúdo, histórico novo. Não há o que
  * perguntar — o token distribuído já expirou, então ficar aqui é ficar sem update.
- * O token sai do config: a biblioteca pública não precisa dele.
+ * O token sai do config: a biblioteca pública não precisa dele. Com `deps.clone`,
+ * a biblioteca nova já é clonada aqui; se o clone falhar (rede), a migração vale
+ * mesmo assim e o usuário é mandado ao `login`.
  * @param {string} homeDir
  * @param {Record<string, unknown>} config
- * @param {{ log: (line: string) => void }} deps
+ * @param {{ log: (line: string) => void, clone?: (url: string) => Promise<void> }} deps
  * @returns {Promise<boolean>}
  */
 async function moveToPublic(homeDir, config, deps) {
   deps.log('')
   deps.log('  A biblioteca mudou de endereço: agora é pública e não precisa de token.')
-  deps.log(`  O clone antigo foi apagado; rode \`${CLI_INVOCATION} login\` para clonar ${DEFAULT_REMOTE_URL}`)
-  deps.log('  e depois `update` para religar as skills instaladas.')
-  deps.log('')
   await rm(storePaths(homeDir).repo, { recursive: true, force: true })
   const { token: _dropped, ...rest } = config
   await writeConfig(homeDir, { ...rest, remoteUrl: DEFAULT_REMOTE_URL })
+  try {
+    if (!deps.clone) throw new Error('sem clone automático')
+    await deps.clone(DEFAULT_REMOTE_URL)
+    deps.log(`  ✓ biblioteca clonada de ${DEFAULT_REMOTE_URL}`)
+    deps.log(`  Rode \`${CLI_INVOCATION} update\` para religar as skills instaladas.`)
+  } catch {
+    deps.log(`  O clone antigo foi apagado; rode \`${CLI_INVOCATION} login\` para clonar ${DEFAULT_REMOTE_URL}`)
+    deps.log('  e depois `update` para religar as skills instaladas.')
+  }
+  deps.log('')
   return true
 }
 

@@ -161,9 +161,45 @@ test('num pipe, o cli migra a URL privada sozinho', async (t) => {
   const home = await tmpHome(t)
   await seedStore(home, PRIVATE)
 
-  await runCli(['list'], { log: () => {}, homeDir: home, isTTY: false })
+  await runCli(['list'], { log: () => {}, homeDir: home, isTTY: false, clone: async () => {} })
 
   const config = await readConfig(home)
   assert.equal(config.remoteUrl, DEFAULT_REMOTE_URL)
   assert.equal(config.token, undefined)
+})
+
+test('depois de migrar a URL privada, o cli clona a biblioteca pública sozinho', async (t) => {
+  const home = await tmpHome(t)
+  await seedStore(home, PRIVATE)
+  const cloned = []
+
+  const migrated = await migrateLegacyStore(home, { log: () => {}, clone: async (url) => { cloned.push(url) } })
+
+  assert.equal(migrated, true)
+  assert.deepEqual(cloned, [DEFAULT_REMOTE_URL])
+})
+
+test('se o clone automático falha, a migração ainda vale e manda rodar login', async (t) => {
+  const home = await tmpHome(t)
+  await seedStore(home, PRIVATE)
+  const lines = []
+
+  const migrated = await migrateLegacyStore(home, {
+    log: (l) => lines.push(l),
+    clone: async () => { throw new Error('Could not resolve host: github.com') },
+  })
+
+  assert.equal(migrated, true)
+  assert.equal((await readConfig(home)).remoteUrl, DEFAULT_REMOTE_URL)
+  assert.match(lines.join('\n'), /login/)
+})
+
+test('o cli passa o clone para a migração da URL privada', async (t) => {
+  const home = await tmpHome(t)
+  await seedStore(home, PRIVATE)
+  const cloned = []
+
+  await runCli(['list'], { log: () => {}, homeDir: home, isTTY: false, clone: async (url) => { cloned.push(url) } })
+
+  assert.deepEqual(cloned, [DEFAULT_REMOTE_URL])
 })
