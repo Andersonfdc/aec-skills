@@ -71,3 +71,13 @@ test('isAuthFailure reconhece as mensagens de autenticação do git', () => {
   }
   assert.equal(isAuthFailure(new Error('Could not resolve host: github.com')), false)
 })
+
+test('na biblioteca padrão, 403 de proxy não leva a token nenhum', async (t) => {
+  const home = await tmpHome(t)
+  const { Store, seen } = storeClass({ failWithout: 'The requested URL returned error: 403' })
+
+  await assert.rejects(runLogin(home, { _: [] }, { log: () => {}, env: { GITHUB_TOKEN: 'pessoal' }, GitStoreClass: Store, ...neverAsk }),
+    /403/)
+  assert.deepEqual(seen.tokens, [null])
+  assert.equal((await readConfig(home)).token, undefined)
+})

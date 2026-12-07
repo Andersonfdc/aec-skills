@@ -24,8 +24,8 @@ export function isLegacyRemote(remoteUrl) {
 
 /**
  * Repara um store preso na URL antiga: apaga o clone e reaponta a config para a
- * biblioteca de verdade. O token é preservado — a credencial não mudou, só o
- * endereço. Quem clonou de uma URL de terceiro (`login <url>`) nunca é tocado.
+ * biblioteca de verdade. O token sai do config: a biblioteca padrão é pública, e um
+ * token vencido ali só faria o clone falhar. Quem clonou de uma URL de terceiro (`login <url>`) nunca é tocado.
  *
  * Pede confirmação porque apagar o store descarta qualquer edição local que o
  * usuário tenha feito dentro dele.
@@ -57,7 +57,8 @@ export async function migrateLegacyStore(homeDir, deps) {
   }
 
   await rm(storePaths(homeDir).repo, { recursive: true, force: true })
-  await writeConfig(homeDir, { ...config, remoteUrl: DEFAULT_REMOTE_URL })
+  const { token: _dropped, ...rest } = config
+  await writeConfig(homeDir, { ...rest, remoteUrl: DEFAULT_REMOTE_URL })
   deps.log('✓ store reapontado — clonando a biblioteca')
   return true
 }

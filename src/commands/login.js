@@ -44,7 +44,8 @@ export async function runLogin(homeDir, args, deps) {
   try {
     await gitStore.clone(remoteUrl)
   } catch (error) {
-    if (token || !isAuthFailure(error)) throw error
+    // A biblioteca padrão é pública: recusa ali é proxy ou rede, nunca falta de token.
+    if (token || remoteUrl === DEFAULT_REMOTE_URL || !isAuthFailure(error)) throw error
     token = await resolveToken(deps.env, deps)
     gitStore = new StoreCtor(repo, token, remoteUrl)
     await gitStore.clone(remoteUrl)

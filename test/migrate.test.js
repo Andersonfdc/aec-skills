@@ -54,7 +54,7 @@ test('a migração apaga o store legado e reaponta para a biblioteca', async (t)
 
   const config = await readConfig(home)
   assert.equal(config.remoteUrl, DEFAULT_REMOTE_URL)
-  assert.equal(config.token, 'ghp_preservar', 'o token não pode ser perdido na migração')
+  assert.equal(config.token, undefined, 'a biblioteca padrão é pública: o token antigo sai do config')
 })
 
 test('a migração explica o que aconteceu, sem jargão', async (t) => {
