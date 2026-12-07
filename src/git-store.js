@@ -22,6 +22,19 @@ export class GitNotInstalledError extends Error {
  * `git remote get-url origin`, que é exatamente o valor que um atacante
  * teria adulterado.
  */
+const AUTH_FAILURE = /Authentication failed|could not read Username|Repository not found|error: 40[13]/i
+
+/**
+ * O clone falhou por falta de credencial (e não por rede ou git ausente)?
+ * O GitHub responde "Repository not found" a repositório privado sem token.
+ * @param {Error & { stderr?: string }} error
+ * @returns {boolean}
+ */
+export function isAuthFailure(error) {
+  return AUTH_FAILURE.test(`${error?.message ?? ''}
+${error?.stderr ?? ''}`)
+}
+
 export class GitStore {
   /**
    * @param {string} repoDir caminho do clone (`~/.aec-skills/repo`)

@@ -259,7 +259,7 @@ test('runUninstall aborta quando o usuário não confirma', async (t) => {
   await access(storePaths(home).store)
 })
 
-test('runLogin clona e grava remoteUrl + token no config', async (t) => {
+test('runLogin clona anônimo e grava só a remoteUrl quando o clone não pede token', async (t) => {
   const home = await tmpHome(t)
   const fake = new FakeGitStore({ cloned: false })
   const token = 'ghp_test_token_abc123'
@@ -273,7 +273,7 @@ test('runLogin clona e grava remoteUrl + token no config', async (t) => {
   assert.equal(code, 0)
   const config = await readConfig(home)
   assert.equal(config.remoteUrl, 'https://github.com/org/lib.git')
-  assert.equal(config.token, token)
+  assert.equal(config.token, undefined, 'token de ambiente só é usado se o clone exigir')
   assert.ok(fake.calls.includes('clone:https://github.com/org/lib.git'))
 })
 

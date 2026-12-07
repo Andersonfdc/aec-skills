@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { storePaths } from './paths.js'
 import { readConfig, writeConfig } from './state.js'
-import { DEFAULT_REMOTE_URL, LEGACY_REMOTE_URLS } from './constants.js'
+import { CLI_INVOCATION, DEFAULT_REMOTE_URL, LEGACY_REMOTE_URLS, PRIVATE_LIBRARY_URL } from './constants.js'
 
 /**
  * A biblioteca já morou no mesmo repositório que o CLI. Quem fez `login` naquela
@@ -36,6 +36,7 @@ export function isLegacyRemote(remoteUrl) {
 export async function migrateLegacyStore(homeDir, deps) {
   const config = await readConfig(homeDir)
   if (!isLegacyRemote(config.remoteUrl)) return false
+  if (normalize(config.remoteUrl) === normalize(PRIVATE_LIBRARY_URL)) return moveToPublic(homeDir, config, deps)
 
   deps.log('')
   deps.log('  A biblioteca mudou de endereço.')
@@ -58,6 +59,27 @@ export async function migrateLegacyStore(homeDir, deps) {
   await rm(storePaths(homeDir).repo, { recursive: true, force: true })
   await writeConfig(homeDir, { ...config, remoteUrl: DEFAULT_REMOTE_URL })
   deps.log('✓ store reapontado — clonando a biblioteca')
+  return true
+}
+
+/**
+ * A biblioteca privada virou pública: mesmo conteúdo, histórico novo. Não há o que
+ * perguntar — o token distribuído já expirou, então ficar aqui é ficar sem update.
+ * O token sai do config: a biblioteca pública não precisa dele.
+ * @param {string} homeDir
+ * @param {Record<string, unknown>} config
+ * @param {{ log: (line: string) => void }} deps
+ * @returns {Promise<boolean>}
+ */
+async function moveToPublic(homeDir, config, deps) {
+  deps.log('')
+  deps.log('  A biblioteca mudou de endereço: agora é pública e não precisa de token.')
+  deps.log(`  O clone antigo foi apagado; rode \`${CLI_INVOCATION} login\` para clonar ${DEFAULT_REMOTE_URL}`)
+  deps.log('  e depois `update` para religar as skills instaladas.')
+  deps.log('')
+  await rm(storePaths(homeDir).repo, { recursive: true, force: true })
+  const { token: _dropped, ...rest } = config
+  await writeConfig(homeDir, { ...rest, remoteUrl: DEFAULT_REMOTE_URL })
   return true
 }
 

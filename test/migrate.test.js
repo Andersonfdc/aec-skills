@@ -134,3 +134,36 @@ test('URL customizada de terceiro é respeitada, nunca migrada à força', async
   assert.equal(await migrateLegacyStore(home, { log: () => {}, confirm: async () => true }), false)
   assert.equal((await readConfig(home)).remoteUrl, 'https://github.com/outra-org/skills.git')
 })
+
+const PRIVATE = 'https://github.com/Andersonfdc/aec-skills-library.git'
+
+test('a biblioteca padrão é a pública da org aec-skills-qa', () => {
+  assert.equal(DEFAULT_REMOTE_URL, 'https://github.com/aec-skills-qa/aec-skills-library.git')
+  assert.equal(isLegacyRemote(PRIVATE), true)
+})
+
+test('a URL privada migra sem confirmação e descarta o token', async (t) => {
+  const home = await tmpHome(t)
+  await seedStore(home, PRIVATE)
+  const lines = []
+
+  const migrated = await migrateLegacyStore(home, { log: (l) => lines.push(l) })
+
+  assert.equal(migrated, true)
+  await assert.rejects(access(storePaths(home).repo), 'o clone privado tem que sumir')
+  const config = await readConfig(home)
+  assert.equal(config.remoteUrl, DEFAULT_REMOTE_URL)
+  assert.equal(config.token, undefined, 'a biblioteca pública não usa token')
+  assert.doesNotMatch(lines.join('\n'), /ghp_preservar/)
+})
+
+test('num pipe, o cli migra a URL privada sozinho', async (t) => {
+  const home = await tmpHome(t)
+  await seedStore(home, PRIVATE)
+
+  await runCli(['list'], { log: () => {}, homeDir: home, isTTY: false })
+
+  const config = await readConfig(home)
+  assert.equal(config.remoteUrl, DEFAULT_REMOTE_URL)
+  assert.equal(config.token, undefined)
+})
